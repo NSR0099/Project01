@@ -1,64 +1,119 @@
-import { motion } from "framer-motion";
+import { useEffect, useRef } from "react";
 
 const DynamicBackground = () => {
+    const canvasRef = useRef<HTMLCanvasElement>(null);
+
+    useEffect(() => {
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+
+        let animationFrameId: number;
+        let particles: Particle[] = [];
+
+        const resizeCanvas = () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            initParticles();
+        };
+
+        class Particle {
+            x: number;
+            y: number;
+            vx: number;
+            vy: number;
+            size: number;
+
+            constructor() {
+                this.x = Math.random() * canvas!.width;
+                this.y = Math.random() * canvas!.height;
+                // Slower, more elegant movement
+                this.vx = (Math.random() - 0.5) * 0.5;
+                this.vy = (Math.random() - 0.5) * 0.5;
+                this.size = Math.random() * 2 + 1;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+
+                if (this.x < 0 || this.x > canvas!.width) this.vx *= -1;
+                if (this.y < 0 || this.y > canvas!.height) this.vy *= -1;
+            }
+
+            draw() {
+                if (!ctx) return;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                // MindBridge Cyan/Blue for particles
+                ctx.fillStyle = "rgba(0, 181, 226, 0.5)"; // Cyan
+                ctx.fill();
+            }
+        }
+
+        const initParticles = () => {
+            particles = [];
+            // Particle density
+            const numberOfParticles = Math.floor((canvas.width * canvas.height) / 15000);
+            for (let i = 0; i < numberOfParticles; i++) {
+                particles.push(new Particle());
+            }
+        };
+
+        const connectParticles = () => {
+            for (let a = 0; a < particles.length; a++) {
+                for (let b = a; b < particles.length; b++) {
+                    const dx = particles[a].x - particles[b].x;
+                    const dy = particles[a].y - particles[b].y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+
+                    if (distance < 120) {
+                        if (!ctx) return;
+                        const opacity = 1 - distance / 120;
+                        ctx.strokeStyle = `rgba(0, 181, 226, ${opacity * 0.2})`; // Cyan lines
+                        ctx.lineWidth = 1;
+                        ctx.beginPath();
+                        ctx.moveTo(particles[a].x, particles[a].y);
+                        ctx.lineTo(particles[b].x, particles[b].y);
+                        ctx.stroke();
+                    }
+                }
+            }
+        };
+
+        const animate = () => {
+            if (!ctx) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Deep Navy Background
+            ctx.fillStyle = "#002D72";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            particles.forEach((particle) => {
+                particle.update();
+                particle.draw();
+            });
+            connectParticles();
+            animationFrameId = requestAnimationFrame(animate);
+        };
+
+        window.addEventListener("resize", resizeCanvas);
+        resizeCanvas();
+        animate();
+
+        return () => {
+            window.removeEventListener("resize", resizeCanvas);
+            cancelAnimationFrame(animationFrameId);
+        };
+    }, []);
+
     return (
-        <div className="fixed inset-0 -z-50 overflow-hidden pointer-events-none">
-            <div className="absolute inset-0 bg-background/50 backdrop-blur-[100px]" />
-
-            {/* Animated Gradient Orbs */}
-            <motion.div
-                animate={{
-                    scale: [1, 1.2, 1],
-                    opacity: [0.4, 0.6, 0.4],
-                    x: [0, 100, 0],
-                    y: [0, -50, 0],
-                }}
-                transition={{
-                    duration: 10,
-                    repeat: Infinity,
-                    ease: "easeInOut",
-                }}
-                className="absolute -top-[10%] -left-[10%] h-[50vh] w-[50vh] rounded-full bg-primary/30 blur-[90px]"
-            />
-
-            <motion.div
-                animate={{
-                    scale: [1, 1.5, 1],
-                    opacity: [0.3, 0.5, 0.3],
-                    x: [0, -150, 0],
-                    y: [0, 100, 0],
-                }}
-                transition={{
-                    duration: 15,
-                    repeat: Infinity,
-                    ease: "easeInOut",
-                    delay: 2,
-                }}
-                className="absolute top-[20%] right-[10%] h-[40vh] w-[40vh] rounded-full bg-accent/30 blur-[90px]"
-            />
-
-            <motion.div
-                animate={{
-                    scale: [1, 1.3, 1],
-                    opacity: [0.3, 0.5, 0.3],
-                    x: [0, 50, 0],
-                    y: [0, 50, 0],
-                }}
-                transition={{
-                    duration: 12,
-                    repeat: Infinity,
-                    ease: "easeInOut",
-                    delay: 5,
-                }}
-                className="absolute -bottom-[20%] left-[20%] h-[60vh] w-[60vh] rounded-full bg-primary/20 blur-[100px]"
-            />
-
-            {/* Grid Pattern */}
-            <div className="absolute inset-0 opacity-[0.03]" style={{
-                backgroundImage: `linear-gradient(hsl(var(--foreground)) 1px, transparent 1px), linear-gradient(90deg, hsl(var(--foreground)) 1px, transparent 1px)`,
-                backgroundSize: '50px 50px',
-            }} />
-        </div>
+        <canvas
+            ref={canvasRef}
+            className="fixed inset-0 -z-50 h-full w-full pointer-events-none"
+        />
     );
 };
 
